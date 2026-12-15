@@ -37,6 +37,22 @@ def compute_file_sha384(filepath: Path) -> str:
     return hasher.hexdigest()
 
 
+class NoUsableModelError(ValueError):
+    """Raised when no registered AI detection models have available artifacts on disk."""
+    pass
+
+
+DEFAULT_MODEL_PRIORITY = [
+    "deepqshield-tuned-v2",
+    "ensemble-multi-model",
+    "resnet50-tuned",
+    "efficientnet-b4-robust",
+    "vit-b16-optimized",
+    "classical-matched-seed-123",
+    "pennylane-quantum-seed-123",
+]
+
+
 class ModelRegistry:
     """Central singleton registry managing forensic detector instances."""
 
@@ -256,6 +272,54 @@ class ModelRegistry:
             result.append(meta_copy)
         return result
 
+    def is_model_available(self, model_id: str) -> bool:
+        """Returns True only when the model is registered and its artifacts are available."""
+        resolved_id = self._resolve_model_id(model_id)
+        det = self._detectors.get(resolved_id)
+        meta = self._metadata.get(resolved_id)
+        return bool(det is not None and meta is not None and meta.get("is_available", False))
+
+    def get_available_models(self) -> List[Dict[str, Any]]:
+        """Returns only models that are genuinely registered and usable."""
+        return [m for m in self.list_models() if m.get("is_available", False)]
+
+    def get_default_model_id(self) -> Optional[str]:
+        """Selects the highest-priority registered and available model, or None."""
+        for candidate in DEFAULT_MODEL_PRIORITY:
+            if self.is_model_available(candidate):
+                return candidate
+        available = self.get_available_models()
+        return available[0]["model_id"] if available else None
+
+    def resolve_target_model_id(self, requested_model: Optional[str]) -> str:
+        """
+        Resolves a requested model ID (or 'auto'/None) to a usable registered model ID.
+        Never silently substitutes an unavailable model for an explicit request,
+        and raises NoUsableModelError if no usable models are available at all.
+        """
+        cleaned = (requested_model or "").strip()
+        if not cleaned or cleaned.lower() == "auto":
+            default_id = self.get_default_model_id()
+            if not default_id:
+                raise NoUsableModelError(
+                    "No usable AI detection models are currently registered and available on this backend. "
+                    "Ensure at least one trained model checkpoint is installed."
+                )
+            return default_id
+
+        resolved = self._resolve_model_id(cleaned)
+        available_ids = [m["model_id"] for m in self.get_available_models()]
+        if resolved not in self._detectors:
+            raise ValueError(
+                f"Model ID '{requested_model}' is not registered. Available models: {available_ids}"
+            )
+        if not self.is_model_available(resolved):
+            raise ValueError(
+                f"Model ID '{resolved}' is unavailable because its checkpoint is not installed. "
+                f"Available models: {available_ids}"
+            )
+        return resolved
+
     def _resolve_model_id(self, model_id: str) -> str:
         """Resolves alias names to registered model IDs."""
         aliases = {
@@ -285,8 +349,14 @@ class ModelRegistry:
         """Retrieves detector instance by ID. Automatically loads if needed."""
         resolved_id = self._resolve_model_id(model_id)
         if resolved_id not in self._detectors:
-            available = list(self._detectors.keys())
+            available = [m["model_id"] for m in self.get_available_models()]
             raise ValueError(f"Model ID '{model_id}' is not registered. Available models: {available}")
+        if not self.is_model_available(resolved_id):
+            available = [m["model_id"] for m in self.get_available_models()]
+            raise ValueError(
+                f"Model ID '{resolved_id}' is unavailable because its checkpoint is not installed. "
+                f"Available models: {available}"
+            )
         det = self._detectors[resolved_id]
         if not det.is_loaded:
             det.load(self.device)

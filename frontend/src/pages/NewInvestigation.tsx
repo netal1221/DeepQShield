@@ -40,7 +40,12 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
 
   // Step 2: Model Selection
   const [models, setModels] = useState<ModelMetadata[]>([]);
+  const [modelsLoading, setModelsLoading] = useState<boolean>(true);
+  const [modelsError, setModelsError] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState<string>('auto');
+
+  const availableModels = models.filter(m => m.is_available === true);
+  const availableIndependentModels = availableModels.filter(m => m.model_id !== 'ensemble-multi-model');
 
   // Step 3: Security Mode
   const [securityMode, setSecurityMode] = useState<'automatic' | 'classical' | 'pqc' | 'hybrid'>('hybrid');
@@ -56,18 +61,28 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
   const [executionError, setExecutionError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Load models
-    api.getModels().then(m => {
-      setModels(m);
-    });
+    // Load registered models from backend
+    setModelsLoading(true);
+    api.getModels()
+      .then(m => {
+        setModels(m);
+        setModelsError(null);
+      })
+      .catch((err: any) => {
+        setModels([]);
+        setModelsError(err?.message || 'Failed to load registered models from backend.');
+      })
+      .finally(() => setModelsLoading(false));
 
     // Load dataset samples
-    api.getDatasetSamples().then(s => {
-      setDatasetSamples(s);
-      if (s.length > 0) {
-        setSelectedDatasetFile(s[0].filename);
-      }
-    });
+    api.getDatasetSamples()
+      .then(s => {
+        setDatasetSamples(s);
+        if (s.length > 0) {
+          setSelectedDatasetFile(s[0].filename);
+        }
+      })
+      .catch(() => {});
 
     // Check automatic recommendation
     api.recommendPolicy({
@@ -79,7 +94,7 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
       fips_203_204_mandated: false
     }).then(rec => {
       setAutoRationale(rec.rationale);
-    });
+    }).catch(() => {});
   }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,12 +110,33 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
     setPreviewUrl(`/api/v1/analysis/dataset-samples/${filename}`);
   };
 
-  const handleRunInvestigation = async () => {
+  const handleRunInvestigation = async (overrideModel?: string) => {
+    const effectiveModel = typeof overrideModel === 'string' ? overrideModel : selectedModel;
+    if (typeof overrideModel === 'string') {
+      setSelectedModel(overrideModel);
+    }
+
     setExecuting(true);
     setExecutionError(null);
     setCurrentStep(5);
 
     try {
+      if (!modelsLoading && availableModels.length === 0) {
+        throw new Error(
+          modelsError ||
+          "No usable AI detection models are currently installed on this backend. Please install at least one model checkpoint."
+        );
+      }
+      if (
+        effectiveModel !== 'auto' &&
+        !modelsLoading &&
+        !availableModels.some(m => m.model_id === effectiveModel)
+      ) {
+        throw new Error(
+          `Selected model '${effectiveModel}' is unavailable on this backend. Please choose an available detector.`
+        );
+      }
+
       const formData = new FormData();
       if (sourceType === 'upload') {
         if (!selectedFile) throw new Error("Please select an image file to upload.");
@@ -114,14 +150,14 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
         formData.append('social_target', socialInput);
       }
 
-      formData.append('selected_model', selectedModel);
-      formData.append('selected_model_id', selectedModel);
+      formData.append('selected_model', effectiveModel);
+      formData.append('selected_model_id', effectiveModel);
       formData.append('security_mode', securityMode);
       formData.append('signature_algorithm', signaturePolicy);
       formData.append('enable_blind_signature', enableBlindSig ? 'true' : 'false');
 
       let initRes;
-      if (selectedModel === 'auto') {
+      if (effectiveModel === 'auto' && availableIndependentModels.length > 0) {
         initRes = await api.autoInvestigate(formData);
       } else {
         initRes = await api.startInvestigation(formData);
@@ -310,7 +346,11 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-[#E5E7EB]">
             <div className="text-xs font-mono text-[#6B7280]">
-              Runs 6 independent detectors in parallel, computes top-3 consensus, and indexes perceptual hashes.
+              {modelsLoading
+                ? "Checking registered AI detectors on backend..."
+                : availableIndependentModels.length > 0
+                ? `Runs ${availableIndependentModels.length} available detector(s), computes consensus, and indexes perceptual hashes.`
+                : "No trained AI model checkpoints are currently installed on this backend."}
             </div>
 
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -323,11 +363,15 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
               </button>
 
               <button
-                disabled={executing || (sourceType === 'upload' && !selectedFile) || (sourceType === 'dataset' && !selectedDatasetFile) || (sourceType === 'social' && !socialInput)}
-                onClick={() => {
-                  setSelectedModel('auto');
-                  handleRunInvestigation();
-                }}
+                disabled={
+                  executing ||
+                  modelsLoading ||
+                  availableModels.length === 0 ||
+                  (sourceType === 'upload' && !selectedFile) ||
+                  (sourceType === 'dataset' && !selectedDatasetFile) ||
+                  (sourceType === 'social' && !socialInput)
+                }
+                onClick={() => handleRunInvestigation('auto')}
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#27272A] hover:bg-[#18181B] disabled:opacity-50 text-white font-bold font-mono text-xs transition-all cursor-pointer shadow-xs"
               >
                 <Play className="w-3.5 h-3.5 fill-white" />
@@ -369,19 +413,35 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
             </button>
           </div>
 
+          {!modelsLoading && (modelsError || availableModels.length === 0) && (
+            <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-xs flex items-start gap-3">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold">No usable AI detection models available on this backend</div>
+                <p className="mt-0.5">
+                  {modelsError || "Registered detectors are marked Not Installed because trained model checkpoints (.pth) are not present on this server. Install at least one checkpoint to execute inference."}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Primary Automatic Multi-Model Mode Card */}
           <div
-            onClick={() => setSelectedModel('auto')}
-            className={`p-5 rounded-xl border transition-all space-y-2.5 relative cursor-pointer ${
-              selectedModel === 'auto'
-                ? "bg-[#F0FDF4] border-2 border-[#16A34A] shadow-xs"
-                : "bg-[#FAF9F6] border border-[#E5E7EB] hover:border-[#9CA3AF]"
+            onClick={() => {
+              if (availableModels.length > 0) setSelectedModel('auto');
+            }}
+            className={`p-5 rounded-xl border transition-all space-y-2.5 relative ${
+              availableModels.length === 0
+                ? "bg-[#FAF9F6] border-[#E5E7EB] opacity-60 cursor-not-allowed"
+                : selectedModel === 'auto'
+                ? "bg-[#F0FDF4] border-2 border-[#16A34A] shadow-xs cursor-pointer"
+                : "bg-[#FAF9F6] border border-[#E5E7EB] hover:border-[#9CA3AF] cursor-pointer"
             }`}
           >
             <div className="flex flex-wrap items-center gap-1.5 justify-between">
               <div className="flex items-center gap-2.5">
-                <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedModel === 'auto' ? "border-[#16A34A] bg-[#16A34A]" : "border-[#9CA3AF]"}`}>
-                  {selectedModel === 'auto' && <div className="w-2 h-2 rounded-full bg-white" />}
+                <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedModel === 'auto' && availableModels.length > 0 ? "border-[#16A34A] bg-[#16A34A]" : "border-[#9CA3AF]"}`}>
+                  {selectedModel === 'auto' && availableModels.length > 0 && <div className="w-2 h-2 rounded-full bg-white" />}
                 </div>
                 <span className="text-base font-bold text-[#111827] flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#16A34A]" />
@@ -393,22 +453,25 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
                   Recommended Default
                 </span>
                 <span className="text-[10px] font-mono font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] px-2 py-0.5 rounded-full">
-                  All Detectors + Hash Match
+                  {availableModels.length} Active Detector(s)
                 </span>
               </div>
             </div>
 
             <p className="text-xs text-[#4B5563]">
-              Executes all independent trained detectors, fuses the top-3 validated models into a consensus verdict, and checks historical duplicate/edit hashes.
+              Executes available independent trained detectors, fuses validated models into a consensus verdict, and checks historical duplicate/edit hashes.
             </p>
 
             <div className="pt-2 border-t border-[#E5E7EB] flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#6B7280]">
-              <span className="text-[#15803D] font-semibold">• DeepQShield 2026</span>
-              <span>• ResNet-50</span>
-              <span>• EfficientNet-B4</span>
-              <span>• ViT-B/16</span>
-              <span>• Classical CNN</span>
-              <span>• PennyLane Hybrid Quantum</span>
+              {availableIndependentModels.length > 0 ? (
+                availableIndependentModels.map((m, idx) => (
+                  <span key={m.model_id} className={idx === 0 ? "text-[#15803D] font-semibold" : ""}>
+                    • {m.name}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[#991B1B]">No active detectors installed on backend</span>
+              )}
             </div>
           </div>
 
@@ -483,8 +546,9 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
               Back
             </button>
             <button
+              disabled={availableModels.length === 0}
               onClick={() => setCurrentStep(3)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#27272A] hover:bg-[#18181B] text-white font-bold text-xs transition-all cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#27272A] hover:bg-[#18181B] disabled:opacity-50 text-white font-bold text-xs transition-all cursor-pointer shadow-xs"
             >
               <span>Continue to Security Policy</span>
               <ArrowRight className="w-4 h-4" />
@@ -667,8 +731,9 @@ export const NewInvestigation: React.FC<NewInvestigationProps> = ({ onComplete, 
               Back
             </button>
             <button
-              onClick={handleRunInvestigation}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#27272A] hover:bg-[#18181B] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+              disabled={executing || availableModels.length === 0}
+              onClick={() => handleRunInvestigation()}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#27272A] hover:bg-[#18181B] disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Execute End-to-End Investigation</span>

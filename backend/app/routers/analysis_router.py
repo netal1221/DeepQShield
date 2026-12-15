@@ -25,7 +25,7 @@ from backend.app.pipeline.pipeline import (
     get_pipeline_progress
 )
 from backend.app.social.connectors import social_registry
-from backend.app.models.registry import model_registry
+from backend.app.models.registry import model_registry, NoUsableModelError
 from backend.app.vault.vault_service import EvidenceVaultService
 
 router = APIRouter(prefix="/analysis", tags=["Automated Analysis"])
@@ -78,8 +78,13 @@ async def start_investigation(
     Accepts image via Direct Upload, Dataset Sample, or Authorized Social Media Connector.
     Automatically executes the entire 12-stage forensic pipeline.
     """
-    raw_model = selected_model_id or selected_model or "deepqshield-tuned-v2"
-    target_model_id = "deepqshield-tuned-v2" if raw_model == "auto" else raw_model
+    raw_model = selected_model_id or selected_model
+    try:
+        target_model_id = model_registry.resolve_target_model_id(raw_model)
+    except NoUsableModelError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     image_bytes = None
     filename = "image.jpg"
     source_info = {"source_type": "upload", "source_platform": "Direct Local File Upload"}
@@ -380,7 +385,16 @@ async def auto_investigate(
     Returns multi-model results immediately and starts the vault pipeline in
     background.
     """
-    from backend.app.pipeline.multi_model_pipeline import run_all_detectors
+    from backend.app.pipeline.multi_model_pipeline import run_all_detectors, INDEPENDENT_DETECTOR_IDS
+
+    available_independent = [
+        m for m in INDEPENDENT_DETECTOR_IDS if model_registry.is_model_available(m)
+    ]
+    if not available_independent:
+        raise HTTPException(
+            status_code=503,
+            detail="No usable AI detection models are currently registered and available on this backend. Ensure at least one model checkpoint is installed."
+        )
 
     image_bytes = None
     filename = "image.jpg"
@@ -413,12 +427,28 @@ async def auto_investigate(
     # Run all detectors synchronously (blocking but parallelized internally)
     try:
         multi_result = run_all_detectors(image_bytes, filename)
+    except NoUsableModelError as e:
+        raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Multi-model inference failed: {str(e)}")
 
-    # Launch a standard vault pipeline in background using the primary detector
+    successful_models = [
+        r["model_id"]
+        for r in multi_result.get("per_model_results", [])
+        if r.get("status") == "OK"
+    ]
+    if not successful_models:
+        raise HTTPException(
+            status_code=503,
+            detail="All available AI detection models failed to execute inference."
+        )
+
+    # Launch a standard vault pipeline in background using the best available detector
     investigation_id = str(uuid.uuid4())
-    primary_model_id = "deepqshield-tuned-v2"
+    if "deepqshield-tuned-v2" in successful_models:
+        primary_model_id = "deepqshield-tuned-v2"
+    else:
+        primary_model_id = successful_models[0]
 
     inv = Investigation(
         id=investigation_id,

@@ -17,7 +17,7 @@ from typing import Dict, Any, List, Optional
 
 from PIL import Image
 
-from backend.app.models.registry import model_registry
+from backend.app.models.registry import model_registry, NoUsableModelError
 from backend.app.models.ensemble_config import (
     ModelResult,
     EnsembleResult,
@@ -112,9 +112,15 @@ def run_all_detectors(
       - total_models_run, successful_models, failed_models
     """
     if detector_ids is None:
-        # Only use registered independent detectors
-        registered_ids = set(model_registry._detectors.keys())
-        detector_ids = [m for m in INDEPENDENT_DETECTOR_IDS if m in registered_ids]
+        # Only use registered AND available independent detectors
+        detector_ids = [
+            m for m in INDEPENDENT_DETECTOR_IDS if model_registry.is_model_available(m)
+        ]
+
+    if not detector_ids:
+        raise NoUsableModelError(
+            "No usable independent AI detection models are currently registered and available on this backend."
+        )
 
     pil_image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     width, height = pil_image.size

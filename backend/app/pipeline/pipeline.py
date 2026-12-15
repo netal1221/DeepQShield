@@ -150,8 +150,10 @@ def execute_forensic_pipeline(
             raise ValueError(f"Corrupted or invalid image data: {e}")
 
         # STAGE 4: AI Model Selection & Inference
-        _update_progress(investigation_id, "AI_INFERENCE", 42, f"Executing AI detection using model: {selected_model_id}")
-        detector = model_registry.get_detector(selected_model_id)
+        resolved_model_id = model_registry.resolve_target_model_id(selected_model_id)
+        investigation.selected_model_id = resolved_model_id
+        _update_progress(investigation_id, "AI_INFERENCE", 42, f"Executing AI detection using model: {resolved_model_id}")
+        detector = model_registry.get_detector(resolved_model_id)
         ai_res = detector.predict(pil_image)
 
         # STAGE 5: Cryptographic Policy Selection
