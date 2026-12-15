@@ -9,11 +9,11 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ activeTab }) => {
   const [activeDevice, setActiveDevice] = useState<'cpu' | 'cuda'>('cpu');
   const [deviceLoading, setDeviceLoading] = useState(false);
-  const [backendAlive, setBackendAlive] = useState(true);
+  const [backendAlive, setBackendAlive] = useState(false);
 
   useEffect(() => {
-    api.getModels()
-      .then(models => {
+    Promise.all([api.getSystemHealth(), api.getModels()])
+      .then(([, models]) => {
         if (models.length > 0 && models[0].current_device) {
           setActiveDevice(models[0].current_device as any);
         }
@@ -61,9 +61,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab }) => {
       <div className="flex items-center gap-3">
         {/* Backend health pill */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF9F6] border border-[#E5E7EB] text-xs font-mono">
-          <div className={`w-2 h-2 rounded-full ${backendAlive ? 'bg-[#27272A]' : 'bg-[#9CA3AF]'}`} />
+          <div className={`w-2 h-2 rounded-full ${backendAlive ? 'bg-emerald-600' : 'bg-[#9CA3AF]'}`} />
           <span className="text-[#374151] hidden md:inline text-[11px] font-medium">
-            {backendAlive ? 'SYSTEM OPERATIONAL' : 'DISCONNECTED'}
+            {backendAlive ? 'CONNECTED' : 'DISCONNECTED'}
           </span>
         </div>
 

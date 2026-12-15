@@ -749,6 +749,11 @@ export const api = {
     }
     return res.json();
   },
+  getSystemHealth: async (): Promise<{ status: string; service: string; version: string; timestamp_utc: string }> => {
+    const res = await fetch(`${API_BASE}/system/health`);
+    if (!res.ok) throw new Error('System health check failed');
+    return res.json();
+  },
   getSystemAcceptanceTests: async (): Promise<SystemAcceptanceReport> => {
     const res = await fetch(`${API_BASE}/system/acceptance-tests`);
     if (!res.ok) throw new Error('Failed to run system acceptance tests');

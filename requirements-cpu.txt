@@ -1,4 +1,5 @@
-# DeepQShield - Pinned Backend Dependencies (Python 3.11)
+# DeepQShield - Pinned Backend Dependencies (CPU-Only)
+--extra-index-url https://download.pytorch.org/whl/cpu
 
 # Web & API Framework
 fastapi>=0.109.0
@@ -13,6 +14,10 @@ httpx>=0.26.0
 SQLAlchemy>=2.0.23
 
 # Machine Learning & Computer Vision
+torch==2.2.2+cpu; sys_platform != 'darwin'
+torchvision==0.17.2+cpu; sys_platform != 'darwin'
+torch==2.2.2; sys_platform == 'darwin'
+torchvision==0.17.2; sys_platform == 'darwin'
 timm>=0.9.12
 pillow>=10.2.0
 scikit-learn>=1.4.0

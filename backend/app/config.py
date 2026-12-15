@@ -12,17 +12,32 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 BACKEND_DIR = BASE_DIR / "backend"
 DATA_DIR = BASE_DIR / "data"
 
-VAULT_DIR = DATA_DIR / "vault"
-KEYS_DIR = DATA_DIR / "keys"
-DATASET_DIR = DATA_DIR / "dataset"
-TEMP_DIR = DATA_DIR / "temp"
+# On Vercel/serverless environments the deployment bundle is read-only; route writable state to /tmp
+IS_SERVERLESS = bool(
+    os.environ.get("VERCEL")
+    or os.environ.get("VERCEL_ENV")
+    or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+) or not os.access(BASE_DIR, os.W_OK)
 
-# Ensure all primary data directories exist
-for directory in [VAULT_DIR, KEYS_DIR, DATASET_DIR, TEMP_DIR]:
+RUNTIME_DATA_DIR = (
+    Path(os.environ.get("DEEPQSHIELD_RUNTIME_DIR", "/tmp/deepqshield_data"))
+    if IS_SERVERLESS
+    else DATA_DIR
+)
+
+VAULT_DIR = RUNTIME_DATA_DIR / "vault"
+KEYS_DIR = RUNTIME_DATA_DIR / "keys"
+DATASET_DIR = DATA_DIR / "dataset"
+TEMP_DIR = RUNTIME_DATA_DIR / "temp"
+
+# Ensure all writable runtime data directories exist
+for directory in [VAULT_DIR, KEYS_DIR, TEMP_DIR]:
     directory.mkdir(parents=True, exist_ok=True)
+if not IS_SERVERLESS:
+    DATASET_DIR.mkdir(parents=True, exist_ok=True)
 
 # Database
-DATABASE_URL = f"sqlite:///{DATA_DIR / 'deepqshield.db'}"
+DATABASE_URL = f"sqlite:///{RUNTIME_DATA_DIR / 'deepqshield.db'}"
 
 # Model Checkpoint Paths
 def find_checkpoint(filename: str) -> Path:
