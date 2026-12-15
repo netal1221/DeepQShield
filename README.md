@@ -132,14 +132,6 @@ Run tests using:
 pytest
 ```
 
-## Important Note
 
-DeepQShield is an academic and research-oriented project. Detection results are model-dependent and should not be treated as definitive proof of image authenticity. Cryptographic hashes verify file integrity, not whether an image is genuine.
 
-## Acknowledgment
 
-Developed as an academic project with assistance from AI-powered development tools, including Google Antigravity.
-
----
-
-**Repository:** https://github.com/netal1221/DeepQShield<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/cdc9f804-ebdb-43ca-a0bf-9846d5310727" />
