@@ -1,0 +1,74 @@
+[
+  {
+    "target_path": "deepqshield_tuned_v2_best.pth",
+    "sha384": "49d0ce77c46992d0d1f6633e8529ed1a51161a169d43c83bdd39e0b1f052276c3ab71a356d7385baf825607224557e01",
+    "size_bytes": 232341227,
+    "parts": [
+      "deepqshield_tuned_v2_best.pth.part00",
+      "deepqshield_tuned_v2_best.pth.part01",
+      "deepqshield_tuned_v2_best.pth.part02"
+    ]
+  },
+  {
+    "target_path": "resnet50_tuned_run_best.pth",
+    "sha384": "52747a968fed440f1f1dd13f388100bc83fc8fe1ee39df0513c5ca606622f970873f6c9d1c3e8c4c3227fb3556d09cda",
+    "size_bytes": 214152159,
+    "parts": [
+      "resnet50_tuned_run_best.pth.part00",
+      "resnet50_tuned_run_best.pth.part01",
+      "resnet50_tuned_run_best.pth.part02"
+    ]
+  },
+  {
+    "target_path": "efficientnet_b4_robust_finetuned.pth",
+    "sha384": "bd97b42ff3951450cc3950ba42e8fd758d353d71f05cd19801c116c902380173541c42b9d4f332284c96001b316cbd1c",
+    "size_bytes": 70975875,
+    "parts": [
+      "efficientnet_b4_robust_finetuned.pth"
+    ]
+  },
+  {
+    "target_path": "vit_b16_best_optimized.pth",
+    "sha384": "d44231f40873c24cadcc4ae4f707f20f067f14b9f09b42439a7d625467917a341e6960f56d35e276b66b7bed362c7099",
+    "size_bytes": 343262225,
+    "parts": [
+      "vit_b16_best_optimized.pth.part00",
+      "vit_b16_best_optimized.pth.part01",
+      "vit_b16_best_optimized.pth.part02",
+      "vit_b16_best_optimized.pth.part03",
+      "vit_b16_best_optimized.pth.part04"
+    ]
+  },
+  {
+    "target_path": "updated_classical_matched_seed_123.pth",
+    "sha384": "6b7f24b9ff2b99f8c701ad78c5c54a8758c658cb922055ab2e45063176345d3f63cfb7bc977553268cbe436533ac23e2",
+    "size_bytes": 267527,
+    "parts": [
+      "updated_classical_matched_seed_123.pth"
+    ]
+  },
+  {
+    "target_path": "updated_pennylane_quantum_seed_123.pth",
+    "sha384": "f35c2bfbca19eb69ffd01add33364bf35eb218e62df2d193625bb76a13dd35533a1ba05088f0d2ec46a7f4ad202f12c4",
+    "size_bytes": 267934,
+    "parts": [
+      "updated_pennylane_quantum_seed_123.pth"
+    ]
+  },
+  {
+    "target_path": "data/models/quantum/resnext50_imagenet_feature_extractor.pth",
+    "sha384": "5d4880d9ca714c097ccf27ab650580794f8c1455074d8832c0127d7181124be36924856cef2b4a35b3e405a0696fbd5a",
+    "size_bytes": 92303984,
+    "parts": [
+      "resnext50_imagenet_feature_extractor.pth"
+    ]
+  },
+  {
+    "target_path": "data/models/quantum/quantum_head_best_state.pth",
+    "sha384": "5f3de5ffae25e70f85e3a84ce8decfd67a43102b58c9702fccc238cde404135f5cce01355d643e7a490c1221081cee85",
+    "size_bytes": 35356,
+    "parts": [
+      "quantum_head_best_state.pth"
+    ]
+  }
+]
