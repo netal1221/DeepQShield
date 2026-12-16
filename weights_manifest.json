@@ -1,22 +1,24 @@
 [
   {
     "target_path": "deepqshield_tuned_v2_best.pth",
-    "sha384": "49d0ce77c46992d0d1f6633e8529ed1a51161a169d43c83bdd39e0b1f052276c3ab71a356d7385baf825607224557e01",
-    "size_bytes": 232341227,
+    "sha384": "0fe14d6b38b47f49fbedd4fc756e14a464b91cf7290ee4a94547e1f1464b7ad1f69ee9155077db3291d08342b86e2beb",
+    "size_bytes": 100185690,
     "parts": [
       "deepqshield_tuned_v2_best.pth.part00",
       "deepqshield_tuned_v2_best.pth.part01",
-      "deepqshield_tuned_v2_best.pth.part02"
+      "deepqshield_tuned_v2_best.pth.part02",
+      "deepqshield_tuned_v2_best.pth.part03"
     ]
   },
   {
     "target_path": "resnet50_tuned_run_best.pth",
-    "sha384": "52747a968fed440f1f1dd13f388100bc83fc8fe1ee39df0513c5ca606622f970873f6c9d1c3e8c4c3227fb3556d09cda",
-    "size_bytes": 214152159,
+    "sha384": "95c6fb42e30be3ffd6eaf3635c7a291a12084924d3414312db73215dc2b79ec3924842cf57f7c86c4384e3526b061341",
+    "size_bytes": 94367474,
     "parts": [
       "resnet50_tuned_run_best.pth.part00",
       "resnet50_tuned_run_best.pth.part01",
-      "resnet50_tuned_run_best.pth.part02"
+      "resnet50_tuned_run_best.pth.part02",
+      "resnet50_tuned_run_best.pth.part03"
     ]
   },
   {
@@ -36,7 +38,16 @@
       "vit_b16_best_optimized.pth.part01",
       "vit_b16_best_optimized.pth.part02",
       "vit_b16_best_optimized.pth.part03",
-      "vit_b16_best_optimized.pth.part04"
+      "vit_b16_best_optimized.pth.part04",
+      "vit_b16_best_optimized.pth.part05",
+      "vit_b16_best_optimized.pth.part06",
+      "vit_b16_best_optimized.pth.part07",
+      "vit_b16_best_optimized.pth.part08",
+      "vit_b16_best_optimized.pth.part09",
+      "vit_b16_best_optimized.pth.part10",
+      "vit_b16_best_optimized.pth.part11",
+      "vit_b16_best_optimized.pth.part12",
+      "vit_b16_best_optimized.pth.part13"
     ]
   },
   {
